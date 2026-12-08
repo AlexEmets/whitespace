@@ -45,4 +45,8 @@ export const whitechainMainnet1875 = defineChain({
   rpcUrls: {
     default: { http: [MAINNET_RPC] },
   },
+  blockExplorers: { default: { name: 'Whitechain Explorer', url: 'https://explorer.whitechain.io' } },
+  // Multicall3 at its canonical address (code checked on 1875): the /souls snapshot reads a
+  // thousand holder entries in a few batched calls instead of one request each.
+  contracts: { multicall3: { address: '0xcA11bde05977b3631167028862bE2a173976CA11' } },
 });
