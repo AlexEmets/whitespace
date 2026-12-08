@@ -6,12 +6,10 @@ import {
   LEADERBOARD_SIZE,
   MAX_CLAIM_PAGES,
   buildSnapshot,
-  createSnapshotCache,
   explorerClaimsFetcher,
   loadClaims,
   type ClaimsFetcher,
   type SoulsReader,
-  type SoulsSnapshot,
 } from '@/lib/soulsData';
 
 const NOW = 1_800_000_000;
@@ -147,42 +145,6 @@ describe('loadClaims', () => {
     const endless: ClaimsFetcher = vi.fn(async (cursor) => ({ items: [claimLog(1, '1', NOW - DAY)], next: { page: Number(cursor?.page ?? 0) + 1 } }));
     await loadClaims(endless, NOW - 84 * DAY);
     expect(endless).toHaveBeenCalledTimes(MAX_CLAIM_PAGES);
-  });
-});
-
-describe('createSnapshotCache', () => {
-  const snap = (n: number) => ({ updatedAt: n }) as SoulsSnapshot;
-
-  it('serves one snapshot for the TTL, then loads a fresh one', async () => {
-    let t = 0;
-    let n = 0;
-    const load = vi.fn(async () => snap(++n));
-    const get = createSnapshotCache(load, 1000, () => t);
-    expect((await get()).updatedAt).toBe(1);
-    t = 999;
-    expect((await get()).updatedAt).toBe(1);
-    t = 1000;
-    expect((await get()).updatedAt).toBe(2);
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it('makes concurrent requests share one load', async () => {
-    const load = vi.fn(async () => snap(1));
-    const get = createSnapshotCache(load, 1000, () => 0);
-    await Promise.all([get(), get(), get()]);
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps serving the last good snapshot when a reload fails, and fails only with none', async () => {
-    let t = 0;
-    const load = vi.fn<() => Promise<SoulsSnapshot>>().mockResolvedValueOnce(snap(1)).mockRejectedValue(new Error('down'));
-    const get = createSnapshotCache(load, 10, () => t);
-    await get();
-    t = 50;
-    expect((await get()).updatedAt).toBe(1);
-
-    const empty = createSnapshotCache(async () => Promise.reject(new Error('down')), 10, () => 0);
-    await expect(empty()).rejects.toThrow('down');
   });
 });
 

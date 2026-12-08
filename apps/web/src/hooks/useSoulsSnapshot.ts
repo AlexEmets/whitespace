@@ -13,7 +13,7 @@ async function fetchSnapshot(): Promise<SoulsSnapshot> {
 export function useSoulsSnapshot() {
   const { data, error, loading } = useLiveResource<SoulsSnapshot>({
     channel: null,
-    pollMs: 5 * 60_000,
+    pollMs: 60_000,
     fetcher: fetchSnapshot,
     extractFromWs: () => null,
   });

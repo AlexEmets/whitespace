@@ -1,5 +1,8 @@
 import { createPublicClient, http, type PublicClient } from 'viem';
 import { whitechainMainnet1875 } from './chain';
+import { createSnapshotCache } from './snapshotCache';
+
+export { createSnapshotCache };
 import {
   CHART_WEEKS,
   HOLD_AMOUNT_ATTRIBUTE,
@@ -139,33 +142,6 @@ export async function buildSnapshot(reader: SoulsReader, fetchPage: ClaimsFetche
       c && (loaded!.historyStart === null || loaded!.historyStart <= now - 30 * 86_400)
         ? c.filter((x) => x.at > now - 30 * 86_400).reduce((sum, x) => sum + x.amount, 0n).toString()
         : null,
-  };
-}
-
-/**
- * One snapshot shared for `ttlMs`; concurrent requests wait on the same load. A load that fails
- * outright keeps serving the last good snapshot rather than an error.
- */
-export function createSnapshotCache(load: () => Promise<SoulsSnapshot>, ttlMs: number, clock: () => number = Date.now) {
-  let value: SoulsSnapshot | null = null;
-  let expires = 0;
-  let inFlight: Promise<SoulsSnapshot> | null = null;
-  return async function get(): Promise<SoulsSnapshot> {
-    if (value && clock() < expires) return value;
-    inFlight ??= load()
-      .then((fresh) => {
-        value = fresh;
-        expires = clock() + ttlMs;
-        return fresh;
-      })
-      .catch((err) => {
-        if (value) return value;
-        throw err;
-      })
-      .finally(() => {
-        inFlight = null;
-      });
-    return inFlight;
   };
 }
 
