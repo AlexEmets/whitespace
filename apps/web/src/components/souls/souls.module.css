@@ -328,7 +328,8 @@
   overflow-x: auto;
 }
 
-.num {
+.num,
+.tableWrap th.num {
   text-align: right;
 }
 

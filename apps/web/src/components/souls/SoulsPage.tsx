@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { useSoulsSnapshot } from '@/hooks/useSoulsSnapshot';
 import { CHART_WEEKS } from '@/lib/souls';
 import { PageHead, Section } from '../portfolio/AccountPage';
+import { WbtTabs } from '../wbt/WbtTabs';
 import styles from '../portfolio/accountPage.module.css';
 import { SoulCalculator } from './SoulCalculator';
 import { SoulCheck } from './SoulCheck';
@@ -24,6 +25,7 @@ export function SoulsPage() {
 
   return (
     <div className={styles.page} data-testid="souls-page">
+      <WbtTabs />
       <PageHead
         eyebrow="WB Soul · SoulDrop"
         title="Claim your SoulDrop"

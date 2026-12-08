@@ -11,12 +11,13 @@ import { TermsGate } from './TermsGate';
 import { ThemeToggle } from './ThemeToggle';
 import { WalletConnect } from './WalletConnect';
 
-const NAV_LINKS: Array<{ href: string; label: string; testId: string }> = [
+const NAV_LINKS: Array<{ href: string; label: string; testId: string; also?: string[] }> = [
   { href: '/trade', label: 'Trade', testId: 'trade' },
   { href: '/vaults', label: 'Vaults', testId: 'vaults' },
   { href: '/portfolio', label: 'Portfolio', testId: 'portfolio' },
   { href: '/points', label: 'Points', testId: 'points' },
-  { href: '/souls', label: 'SoulDrop', testId: 'souls' },
+  // The WBT section: SoulDrop at /souls and burns at /burn, switched by tabs on each page.
+  { href: '/souls', label: 'WBT', testId: 'wbt', also: ['/burn'] },
   { href: '/docs', label: 'Docs', testId: 'docs' },
   { href: '/faucet', label: 'Faucet', testId: 'faucet' },
   // In the menu, not only the landing footer: the Terms are what a connecting wallet is
@@ -76,7 +77,7 @@ export function NavHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className={pathname?.startsWith(link.href) ? 'active' : ''}
+              className={[link.href, ...(link.also ?? [])].some((h) => pathname?.startsWith(h)) ? 'active' : ''}
               data-testid={`nav-${link.testId}`}
               onClick={() => setMenuOpen(false)}
             >

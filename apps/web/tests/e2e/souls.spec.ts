@@ -101,7 +101,7 @@ test('/souls: the nav links to it, and it shows no wrong-network banner', async 
   await installMockBackend(page, new TestState(), `${baseURL}/__api`);
   await mockMainnet(page);
   await page.goto('/points');
-  await page.getByTestId('nav-souls').first().click();
+  await page.getByTestId('nav-wbt').first().click();
   await expect(page).toHaveURL(/\/souls$/);
   await expect(page.getByRole('heading', { name: 'Claim your SoulDrop' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('chain-guard-banner')).toHaveCount(0);

@@ -82,6 +82,19 @@ describe('<NavHeader>', () => {
     expect(screen.getByTestId('nav-privacy')).not.toHaveClass('active');
   });
 
+  it('links the WBT section and marks it active on both of its pages', () => {
+    for (const page of ['/souls', '/burn']) {
+      pathname = page;
+      const { unmount } = render(<NavHeader />);
+      expect(screen.getByTestId('nav-wbt')).toHaveAttribute('href', '/souls');
+      expect(screen.getByTestId('nav-wbt')).toHaveClass('active');
+      unmount();
+    }
+    pathname = '/trade';
+    render(<NavHeader />);
+    expect(screen.getByTestId('nav-wbt')).not.toHaveClass('active');
+  });
+
   it('draws the header eclipse everywhere but the landing page', () => {
     const { rerender } = render(<NavHeader />);
     expect(screen.getByTestId('eclipse-backdrop')).toBeInTheDocument();

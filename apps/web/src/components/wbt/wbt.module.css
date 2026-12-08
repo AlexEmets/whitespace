@@ -1,0 +1,26 @@
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: clamp(1.2rem, 3vw, 2rem);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.tabs a {
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.tabs a:hover {
+  color: var(--fg);
+}
+
+.tabs .active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
