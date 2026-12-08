@@ -172,3 +172,82 @@ export function forecastBurns(total: bigint, pace: { perWeek: bigint; low: bigin
     totalThen: total + pace.perWeek * weeks,
   };
 }
+
+/**
+ * Transfers from WhiteBIT's burn wallet to the zero address that WhiteBIT's own burn history
+ * (whitebit.com/burn) does not list: a one-off burn of 53,000,000 WBT on 29 Aug 2024 and the
+ * 1 WBT test sent the day before it. The page shows them apart, so its totals match WhiteBIT's.
+ */
+export const ONE_OFF_BURNS: Record<string, string> = {
+  '0xc36d68c68f87a9704d3121c1c5ddc0f7f2cdb148aeba6c6fab5e862fd7eaa1b8': 'One-off burn',
+  '0x86e272c09b3f17d0b1b9349c2361957f647dbe0dd8c89cec7f5e7febc12c8ad2': 'Test transfer before it',
+};
+
+export function splitBurns(burns: Burn[]): { regular: Burn[]; oneOff: Burn[] } {
+  const regular: Burn[] = [];
+  const oneOff: Burn[] = [];
+  for (const b of burns) (b.txHash.toLowerCase() in ONE_OFF_BURNS ? oneOff : regular).push(b);
+  return { regular, oneOff };
+}
+
+const dayOf = (t: number) => t - (((t % DAY) + DAY) % DAY);
+
+/**
+ * A lookup of the WBT price (USDT) by moment, from `[UTC day, price]` pairs: the price of the
+ * moment's day, else of the nearest earlier day, else the first day there is.
+ */
+export function priceIndex(prices: Array<[number, number]>): (at: number) => number | null {
+  const sorted = [...prices].sort((a, b) => a[0] - b[0]);
+  return (at) => {
+    if (sorted.length === 0) return null;
+    const day = dayOf(at);
+    if (day < sorted[0]![0]) return sorted[0]![1];
+    let lo = 0;
+    let hi = sorted.length - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (sorted[mid]![0] <= day) lo = mid;
+      else hi = mid - 1;
+    }
+    return sorted[lo]![1];
+  };
+}
+
+/** Dollars for an amount of WBT at a price per WBT. Display-only float. */
+export const burnValueUsd = (amount: bigint, price: number) => (Number(amount) / Number(UNIT)) * price;
+
+export const formatUsd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+
+/** $1.18B, $612M, $52.3M, $5.22M, $31.2K, $512. */
+export function compactUsd(n: number): string {
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2)}M`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
+  return `$${Math.round(n)}`;
+}
+
+export type HistoryPoint = { day: number; wbt: bigint; spent: number | null; worth: number | null };
+
+/**
+ * The burn history a day at a time, from the first burn's day to `now`'s: WBT burned to date,
+ * what it was worth when it was burned (each burn at its day's price) and what all of it was
+ * worth that day. Without prices the dollar figures are null.
+ */
+export function burnHistory(burns: Burn[], prices: Array<[number, number]> | null, now: number): HistoryPoint[] {
+  if (burns.length === 0) return [];
+  const sorted = [...burns].sort((a, b) => a.at - b.at);
+  const priceAt = prices && prices.length ? priceIndex(prices) : null;
+  const out: HistoryPoint[] = [];
+  let wbt = 0n;
+  let spent = 0;
+  let i = 0;
+  for (let day = dayOf(sorted[0]!.at); day <= dayOf(now); day += DAY) {
+    while (i < sorted.length && sorted[i]!.at < day + DAY) {
+      const b = sorted[i++]!;
+      wbt += b.amount;
+      if (priceAt) spent += burnValueUsd(b.amount, priceAt(b.at)!);
+    }
+    out.push({ day, wbt, spent: priceAt ? spent : null, worth: priceAt ? burnValueUsd(wbt, priceAt(day)!) : null });
+  }
+  return out;
+}

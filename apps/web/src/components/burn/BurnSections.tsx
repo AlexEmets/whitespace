@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { compactWbt, etherscanTx, formatBurnWbt, monthlyBurns, weeklyBurns, type Burn, type BurnBucket } from '@/lib/burn';
+import { burnValueUsd, compactWbt, etherscanTx, formatBurnWbt, formatUsd, monthlyBurns, weeklyBurns, type Burn, type BurnBucket } from '@/lib/burn';
 import { utcDate } from '@/lib/shareCard';
 import s from './burn.module.css';
 
@@ -81,8 +81,11 @@ export function BurnChart({ burns, now }: { burns: Burn[]; now: number }) {
   );
 }
 
-/** Every burn, newest first, each linked to its Ethereum transaction. */
-export function BurnTable({ burns }: { burns: Burn[] }) {
+/**
+ * Every burn, newest first, each linked to its Ethereum transaction, with what it was worth on the
+ * day when there are prices.
+ */
+export function BurnTable({ burns, priceAt = null }: { burns: Burn[]; priceAt?: ((at: number) => number | null) | null }) {
   const [all, setAll] = useState(false);
   const rows = all ? burns : burns.slice(0, 15);
   return (
@@ -93,6 +96,7 @@ export function BurnTable({ burns }: { burns: Burn[] }) {
             <tr>
               <th>Date (UTC)</th>
               <th className={s.num}>Burned</th>
+              {priceAt ? <th className={s.num}>Value then</th> : null}
               <th className={s.num}>Transaction</th>
             </tr>
           </thead>
@@ -101,6 +105,7 @@ export function BurnTable({ burns }: { burns: Burn[] }) {
               <tr key={b.txHash}>
                 <td>{utcDate(b.at)}</td>
                 <td className={s.num}>{formatBurnWbt(b.amount)} WBT</td>
+                {priceAt ? <td className={s.num}>{formatUsd(burnValueUsd(b.amount, priceAt(b.at) ?? 0))}</td> : null}
                 <td className={s.num}>
                   <a href={etherscanTx(b.txHash)} target="_blank" rel="noopener noreferrer" className={s.txLink}>
                     {b.txHash.slice(0, 8)}…{b.txHash.slice(-4)} ↗

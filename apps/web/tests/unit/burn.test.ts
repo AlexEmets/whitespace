@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ONE_OFF_BURNS,
+  burnHistory,
   burnPace,
   burnTotals,
+  burnValueUsd,
+  compactUsd,
   compactWbt,
   cumulativeBurns,
   forecastBurns,
   formatBurnWbt,
+  formatUsd,
   monthlyBurns,
   parseBlockscoutBurns,
+  priceIndex,
+  splitBurns,
   weeklyBurns,
   type Burn,
 } from '@/lib/burn';
@@ -146,5 +153,93 @@ describe('forecastBurns', () => {
 
   it('adds nothing for a date that has passed', () => {
     expect(forecastBurns(10n, pace, NOW, NOW - WEEK)).toMatchObject({ weeks: 0, more: 0n, totalThen: 10n });
+  });
+});
+
+describe('splitBurns', () => {
+  it("sets apart the transfers WhiteBIT's burn history does not list, so the totals match it", () => {
+    const [big, test] = Object.keys(ONE_OFF_BURNS) as Array<`0x${string}`>;
+    const regular = burn(NOW - DAY, 31_244, 1);
+    const oneOff = { ...burn(NOW - 400 * DAY, 53_000_000), txHash: big!.toUpperCase().replace('0X', '0x') as `0x${string}` };
+    const tiny = { ...burn(NOW - 401 * DAY, 1), txHash: test! };
+    const split = splitBurns([regular, oneOff, tiny]);
+    expect(split.regular).toEqual([regular]);
+    expect(split.oneOff).toEqual([oneOff, tiny]);
+  });
+
+  it('names the 53M one-off and the 1 WBT test before it', () => {
+    expect(Object.keys(ONE_OFF_BURNS)).toEqual([
+      '0xc36d68c68f87a9704d3121c1c5ddc0f7f2cdb148aeba6c6fab5e862fd7eaa1b8',
+      '0x86e272c09b3f17d0b1b9349c2361957f647dbe0dd8c89cec7f5e7febc12c8ad2',
+    ]);
+  });
+});
+
+describe('priceIndex', () => {
+  const D0 = Date.UTC(2026, 10, 1) / 1000;
+  const at = priceIndex([
+    [D0 + 2 * DAY, 30],
+    [D0, 10],
+    [D0 + DAY, 20],
+  ]);
+
+  it("gives a moment the price of its UTC day", () => {
+    expect(at(D0 + DAY + 3600)).toBe(20);
+    expect(at(D0 + 2 * DAY - 1)).toBe(20);
+  });
+
+  it('falls back to the nearest day with a price: earlier first, else the first one', () => {
+    expect(at(D0 + 9 * DAY)).toBe(30);
+    expect(at(D0 - 5 * DAY)).toBe(10);
+  });
+
+  it('has nothing without prices', () => {
+    expect(priceIndex([])(D0)).toBeNull();
+  });
+});
+
+describe('dollar figures', () => {
+  it('values a burn at a price per WBT', () => {
+    expect(burnValueUsd(31_244n * WBT, 59.75)).toBeCloseTo(1_866_829, 0);
+    expect(burnValueUsd(50_000_000n, 2)).toBe(1);
+  });
+
+  it('prints dollars whole and compact', () => {
+    expect(formatUsd(1_866_767.4)).toBe('$1,866,767');
+    expect(compactUsd(1_180_930_656)).toBe('$1.18B');
+    expect(compactUsd(612_400_000)).toBe('$612M');
+    expect(compactUsd(52_340_000)).toBe('$52.3M');
+    expect(compactUsd(5_220_000)).toBe('$5.22M');
+    expect(compactUsd(31_200)).toBe('$31.2K');
+    expect(compactUsd(512.4)).toBe('$512');
+  });
+});
+
+describe('burnHistory', () => {
+  const D0 = Date.UTC(2026, 10, 1) / 1000;
+  const burns = [burn(D0 + 2 * DAY + 600, 5, 2), burn(D0 + 3600, 10, 1)];
+  const prices: Array<[number, number]> = [
+    [D0, 2],
+    [D0 + DAY, 3],
+    [D0 + 2 * DAY, 4],
+    [D0 + 3 * DAY, 5],
+  ];
+
+  it('runs a day at a time from the first burn to now: burned, its value when burned, and its worth that day', () => {
+    const h = burnHistory(burns, prices, D0 + 3 * DAY + 60);
+    expect(h.map((p) => p.day)).toEqual([D0, D0 + DAY, D0 + 2 * DAY, D0 + 3 * DAY]);
+    expect(h.map((p) => p.wbt)).toEqual([10n * WBT, 10n * WBT, 15n * WBT, 15n * WBT]);
+    expect(h.map((p) => p.spent)).toEqual([20, 20, 40, 40]);
+    expect(h.map((p) => p.worth)).toEqual([20, 30, 60, 75]);
+  });
+
+  it('keeps the WBT line and leaves the dollars out when there are no prices', () => {
+    const h = burnHistory(burns, null, D0 + 2 * DAY + 700);
+    expect(h.map((p) => p.wbt)).toEqual([10n * WBT, 10n * WBT, 15n * WBT]);
+    expect(h.every((p) => p.spent === null && p.worth === null)).toBe(true);
+  });
+
+  it('is empty without burns', () => {
+    expect(burnHistory([], prices, NOW)).toEqual([]);
   });
 });

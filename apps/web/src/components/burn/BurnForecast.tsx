@@ -149,8 +149,8 @@ export function BurnForecast({
         </p>
       </figure>
       <p className={s.caveat}>
-        A projection, not a promise: WhiteBIT decides when and how much to burn. The pace is the average weekly burn of the
-        last {PACE_WEEKS} weeks, {compactWbt(pace.perWeek)} WBT.
+        A projection, not a promise: WhiteBIT burns by hand, every few days and in amounts it decides. The pace is the
+        average weekly burn of the last {PACE_WEEKS} weeks, {compactWbt(pace.perWeek)} WBT.
       </p>
     </div>
   );
