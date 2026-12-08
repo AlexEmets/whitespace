@@ -6,7 +6,6 @@ import { useAccount } from 'wagmi';
 import { useSoulClaim } from '@/hooks/useSoulClaim';
 import { useSoulDrop } from '@/hooks/useSoulDrop';
 import {
-  LEVEL_FLOORS,
   MAX_LEVEL,
   MIN_HOLD,
   SOULDROP_ADDRESS,
@@ -15,7 +14,7 @@ import {
   formatCountdown,
   formatPeriodRate,
   formatWbt,
-  levelRange,
+  periodProgress,
   periodReward,
   soulStatus,
 } from '@/lib/souls';
@@ -158,8 +157,8 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
             <div>
               <dt>Next reward</dt>
               <dd data-testid="soul-next">
-                {info!.holdWbtAmount >= MIN_HOLD && info!.nextRewardAt > 0n
-                  ? `in ${formatCountdown(Number(info!.nextRewardAt) - now)}`
+                {info!.holdWbtAmount >= MIN_HOLD && drop.percent !== undefined
+                  ? `≈ ${formatWbt(periodReward(info!.holdWbtAmount, drop.percent), 4)} WBT`
                   : '—'}
               </dd>
             </div>
@@ -169,17 +168,16 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
             </div>
           </dl>
 
-          <LevelBar hold={info!.holdWbtAmount} level={Number(info!.holdLevel)} />
+          {info!.holdWbtAmount >= MIN_HOLD && info!.nextRewardAt > 0n ? (
+            <PeriodBar nextRewardAt={Number(info!.nextRewardAt)} now={now} />
+          ) : null}
 
           {status === 'not-verified' ? (
             <p className={s.note}>This WB Soul is not verified yet. Finish verification on WhiteBIT, then claim here.</p>
           ) : status === 'below-min' ? (
             <p className={s.note}>Hold at least 10 WBT on this Soul to start earning. It holds {formatWbt(info!.holdWbtAmount)} WBT.</p>
           ) : status === 'waiting' ? (
-            <p className={s.note}>
-              Nothing to claim yet. The next reward lands in {formatCountdown(Number(info!.nextRewardAt) - now)}
-              {drop.percent !== undefined ? `: about ${formatWbt(periodReward(info!.holdWbtAmount, drop.percent), 4)} WBT` : ''}.
-            </p>
+            <p className={s.note}>Nothing to claim yet. The next reward is ready to claim when this period ends.</p>
           ) : null}
 
           {status === 'claimable' ? (
@@ -229,21 +227,28 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
   );
 }
 
-/** How far the hold is through its level, and what the next level needs. */
-function LevelBar({ hold, level }: { hold: bigint; level: number }) {
-  if (level >= MAX_LEVEL) return <p className={s.levelNote}>Top level: the highest SoulDrop rate.</p>;
-  const { min, max } = levelRange(level);
-  const span = max! - min;
-  const done = hold <= min ? 0 : Number(((hold - min) * 1000n) / span) / 10;
+/** The running 30-day reward period: how much of it has passed and how long is left. */
+function PeriodBar({ nextRewardAt, now }: { nextRewardAt: number; now: number }) {
+  const { elapsed, day, left } = periodProgress(nextRewardAt, now);
   return (
-    <div className={s.levelBar} data-testid="soul-level-bar">
-      <div className={s.levelTrack}>
-        <div className={s.levelFill} style={{ width: `${Math.min(100, done)}%` }} />
+    <div className={s.levelBar} data-testid="soul-period">
+      <div className={s.periodHead}>
+        <span>Reward period</span>
+        <span data-testid="soul-period-left">{left > 0 ? `${formatCountdown(left)} left` : 'ready now'}</span>
       </div>
-      <p className={s.levelNote}>
-        {formatWbt(LEVEL_FLOORS[level + 1]! - hold, LEVEL_FLOORS[level + 1]! - hold >= 10n ** 18n ? 0 : 4)} WBT more to level {level + 1}
+      <div
+        className={s.levelTrack}
+        role="progressbar"
+        aria-label="Reward period"
+        aria-valuemin={0}
+        aria-valuemax={30}
+        aria-valuenow={day}
+      >
+        <div className={s.levelFill} style={{ width: `${(elapsed * 100).toFixed(1)}%` }} />
+      </div>
+      <p className={s.levelNote} data-testid="soul-period-day">
+        Day {day} of 30 · next reward on {utcDate(nextRewardAt)}
       </p>
     </div>
   );
 }
-

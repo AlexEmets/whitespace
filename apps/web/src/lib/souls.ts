@@ -250,3 +250,17 @@ export function formatAgo(now: number, at: number): string {
   if (s < 86_400) return `${Math.floor(s / 3_600)} h ago`;
   return `${Math.floor(s / 86_400)} d ago`;
 }
+
+/**
+ * Where a soul is in its current 30-day reward period, from the lens's `nextRewardAt` (the end
+ * of the running period): the share elapsed, the day of the period (1–30) and the seconds left.
+ */
+export function periodProgress(nextRewardAt: number, now: number): { elapsed: number; day: number; left: number } {
+  const start = nextRewardAt - PERIOD_SECONDS;
+  const done = Math.min(PERIOD_SECONDS, Math.max(0, now - start));
+  return {
+    elapsed: done / PERIOD_SECONDS,
+    day: Math.min(30, Math.floor(done / 86_400) + 1),
+    left: Math.max(0, nextRewardAt - now),
+  };
+}

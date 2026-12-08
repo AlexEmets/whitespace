@@ -185,6 +185,20 @@
   background: linear-gradient(90deg, var(--accent-ring), var(--accent));
 }
 
+.periodHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+}
+
+.periodHead span:last-child {
+  font-family: var(--font-mono);
+  color: var(--fg);
+}
+
 .levelNote {
   margin: 0.5rem 0 0;
   color: var(--fg-muted);

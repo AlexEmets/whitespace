@@ -13,6 +13,7 @@ import {
   levelFromAmount,
   levelRange,
   parseExplorerClaims,
+  periodProgress,
   periodReward,
   soulStatus,
   summarizeHolders,
@@ -229,5 +230,28 @@ describe('formatAgo', () => {
     expect(formatAgo(10_000, 10_000 - 5 * 60)).toBe('5 min ago');
     expect(formatAgo(100_000, 100_000 - 3 * 3_600 - 1)).toBe('3 h ago');
     expect(formatAgo(1_000_000, 1_000_000 - 2 * 86_400)).toBe('2 d ago');
+  });
+});
+
+describe('periodProgress', () => {
+  const end = 10_000_000;
+  const P = 2_592_000;
+
+  it('is day 1 at the start of a period and day 30 in its last day', () => {
+    expect(periodProgress(end, end - P)).toEqual({ elapsed: 0, day: 1, left: P });
+    expect(periodProgress(end, end - 3_600)).toMatchObject({ day: 30, left: 3_600 });
+  });
+
+  it('counts the elapsed share and the time left in the middle', () => {
+    // The user's soul on 8 Dec: 27.04 days into the period, 2.96 days to go.
+    const p = periodProgress(end, end - 256_032);
+    expect(p.day).toBe(28);
+    expect(p.left).toBe(256_032);
+    expect(p.elapsed).toBeCloseTo((P - 256_032) / P, 6);
+  });
+
+  it('stays within the period at either edge', () => {
+    expect(periodProgress(end, end + 50)).toEqual({ elapsed: 1, day: 30, left: 0 });
+    expect(periodProgress(end, end - P - 50)).toEqual({ elapsed: 0, day: 1, left: P + 50 });
   });
 });

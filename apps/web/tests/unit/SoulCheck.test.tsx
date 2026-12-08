@@ -73,8 +73,11 @@ describe('<SoulCheck>', () => {
     expect(screen.getByTestId('soul-available')).toHaveTextContent('18.6127 WBT');
     expect(screen.getByTestId('soul-id')).toHaveTextContent('#1337');
     expect(screen.getByTestId('soul-level')).toHaveTextContent('2 of 12');
-    expect(screen.getByTestId('soul-next')).toHaveTextContent('in 21d 11h');
-    expect(screen.getByTestId('soul-level-bar')).toHaveTextContent('1,300 WBT more to level 3');
+    expect(screen.getByTestId('soul-next')).toHaveTextContent('≈ 2.1072 WBT');
+    expect(screen.getByTestId('soul-period-left')).toHaveTextContent(/^21d 1[01]h left$/);
+    expect(screen.getByTestId('soul-period-day')).toHaveTextContent(/^Day 9 of 30 · next reward on \d{2} \w{3} \d{4}$/);
+    expect(screen.getByRole('progressbar', { name: 'Reward period' })).toHaveAttribute('aria-valuenow', '9');
+    expect(screen.queryByText(/more to level/)).toBeNull();
     fireEvent.click(screen.getByTestId('soul-claim'));
     expect(m.claim.claim).toHaveBeenCalledOnce();
     expect(screen.getByTestId('soul-claim')).toHaveTextContent('Claim 18.6127 WBT');
@@ -128,10 +131,12 @@ describe('<SoulCheck>', () => {
     m.drop = { ...m.drop, info: soul({ availableUnclaimedReward: 0n, holdWbtAmount: parseEther('5'), holdLevel: 0n }), verified: true };
     rerender(<SoulCheck />);
     expect(screen.getByTestId('soul-below-min')).toHaveTextContent('Hold at least 10 WBT');
+    expect(screen.queryByTestId('soul-period')).toBeNull();
 
     m.drop = { ...m.drop, info: soul({ availableUnclaimedReward: 0n }), verified: true };
     rerender(<SoulCheck />);
-    expect(screen.getByTestId('soul-waiting')).toHaveTextContent('about 2.1072 WBT');
+    expect(screen.getByTestId('soul-waiting')).toHaveTextContent('Nothing to claim yet');
+    expect(screen.getByTestId('soul-period')).toBeInTheDocument();
   });
 
   it('says when Whitechain could not be read', () => {
