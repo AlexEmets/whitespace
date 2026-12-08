@@ -58,6 +58,38 @@ test('/burn: totals in WBT and dollars, the one-off apart, and the history to an
   await expect(page.getByTestId('burn-table').locator('tbody tr').first()).toContainText('$60,000');
 });
 
+test('/burn: the monthly bars zoom with the handles and pan with the window', async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const bars = page.getByTestId('burn-bar');
+  const label = page.getByTestId('burn-range-label');
+  const all = await bars.count();
+  const nav = page.getByTestId('burn-nav');
+  await nav.scrollIntoViewIfNeeded();
+  const box = (await nav.boundingBox())!;
+  const mid = box.y + box.height / 2;
+
+  const from = (await page.getByTestId('burn-range-from').boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, mid);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, mid, { steps: 8 });
+  await page.mouse.up();
+  const zoomed = await bars.count();
+  expect(zoomed).toBeLessThan(all);
+  expect(zoomed).toBeGreaterThan(2);
+
+  const before = await label.innerText();
+  const win = (await page.getByTestId('burn-nav-window').boundingBox())!;
+  await page.mouse.move(win.x + win.width / 2, mid);
+  await page.mouse.down();
+  await page.mouse.move(win.x + win.width / 2 - box.width / 4, mid, { steps: 8 });
+  await page.mouse.up();
+  await expect(label).not.toHaveText(before);
+  await expect(bars).toHaveCount(zoomed);
+
+  await page.getByTestId('burn-year-all').click();
+  await expect(bars).toHaveCount(all);
+});
+
 test('/burn: the WBT tabs move between SoulDrop and Burn', async ({ page, baseURL }) => {
   await open(page, baseURL);
   await expect(page.getByTestId('nav-wbt').first()).toHaveClass(/active/);

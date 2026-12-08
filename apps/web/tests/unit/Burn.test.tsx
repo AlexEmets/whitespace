@@ -73,20 +73,57 @@ describe('<BurnForecast>', () => {
 });
 
 describe('<BurnChart>', () => {
-  it('shows the latest week with a burn until a bar is picked, then that bar', () => {
-    const burns = [burn(NOW - 10 * DAY, 31_244, 1), burn(NOW - 3 * WEEK, 20_000, 2)];
-    render(<BurnChart burns={burns} now={NOW} />);
-    expect(screen.getByTestId('burn-detail')).toHaveTextContent('31,244 WBT');
-    expect(screen.getAllByTestId('burn-bar')).toHaveLength(26);
-    fireEvent.mouseEnter(screen.getAllByTestId('burn-bar').find((b) => b.getAttribute('aria-label')?.includes('20,000'))!);
-    expect(screen.getByTestId('burn-detail')).toHaveTextContent('20,000 WBT');
+  // One burn on the 3rd of every month from Sep 2022 to Nov 2026, smaller each year.
+  const PER_YEAR: Record<number, number> = { 2022: 1_500_000, 2023: 600_000, 2024: 500_000, 2025: 300_000, 2026: 50_000 };
+  const MONTHLY: Burn[] = [];
+  for (let y = 2022, m = 8; y < 2026 || m <= 10; m === 11 ? ((m = 0), y++) : m++) MONTHLY.push(burn(Date.UTC(y, m, 3) / 1000, PER_YEAR[y]!, MONTHLY.length + 1));
+  const bars = () => screen.getAllByTestId('burn-bar');
+
+  it('shows every month since the first burn, with no weekly view, and the latest month with a burn', () => {
+    render(<BurnChart burns={MONTHLY} now={NOW} />);
+    expect(bars()).toHaveLength(52);
+    expect(screen.queryByTestId('burn-mode-week')).toBeNull();
+    expect(screen.getByTestId('burn-detail')).toHaveTextContent('Nov 26');
+    expect(screen.getByTestId('burn-detail')).toHaveTextContent('50,000 WBT');
+    expect(screen.getByTestId('burn-range-label')).toHaveTextContent('Sep 22 – Dec 26');
+    fireEvent.mouseEnter(bars()[0]!);
+    expect(screen.getByTestId('burn-detail')).toHaveTextContent('1,500,000 WBT');
   });
 
-  it('switches to calendar months', () => {
-    render(<BurnChart burns={[burn(Date.UTC(2026, 8, 3) / 1000, 5, 1)]} now={NOW} />);
-    fireEvent.click(screen.getByTestId('burn-mode-month'));
-    expect(screen.getAllByTestId('burn-bar')).toHaveLength(4);
-    expect(screen.getByTestId('burn-mode-month')).toHaveAttribute('aria-pressed', 'true');
+  it('zooms to a year with its chip and rescales to the tallest bar in view, and back to all', () => {
+    render(<BurnChart burns={MONTHLY} now={NOW} />);
+    expect(screen.getByTestId('burn-tallest')).toHaveTextContent('1.50M WBT');
+    fireEvent.click(screen.getByTestId('burn-year-2023'));
+    expect(bars()).toHaveLength(12);
+    expect(screen.getByTestId('burn-range-label')).toHaveTextContent('Jan 23 – Dec 23');
+    expect(screen.getByTestId('burn-tallest')).toHaveTextContent('600.0K WBT');
+    expect(screen.getByTestId('burn-detail')).toHaveTextContent('Dec 23');
+    expect(screen.getByTestId('burn-year-2023')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('burn-year-all'));
+    expect(bars()).toHaveLength(52);
+  });
+
+  it('moves either end with the keyboard, keeping at least three months in view', () => {
+    render(<BurnChart burns={MONTHLY} now={NOW} />);
+    const from = screen.getByTestId('burn-range-from');
+    const to = screen.getByTestId('burn-range-to');
+    fireEvent.keyDown(from, { key: 'End' });
+    expect(bars()).toHaveLength(3);
+    expect(screen.getByTestId('burn-range-label')).toHaveTextContent('Oct 26 – Dec 26');
+    fireEvent.keyDown(to, { key: 'Home' });
+    expect(bars()).toHaveLength(3);
+    fireEvent.keyDown(from, { key: 'PageDown' });
+    expect(bars()).toHaveLength(15);
+    fireEvent.keyDown(to, { key: 'ArrowLeft' });
+    expect(screen.getByTestId('burn-range-label')).toHaveTextContent('Oct 25 – Nov 26');
+    fireEvent.keyDown(from, { key: 'Home' });
+    expect(screen.getByTestId('burn-range-label')).toHaveTextContent('Sep 22 – Nov 26');
+    expect(from).toHaveAttribute('aria-valuetext', 'Sep 22');
+  });
+
+  it("adds a month's dollars when there are prices", () => {
+    render(<BurnChart burns={MONTHLY} now={NOW} priceAt={() => 2} />);
+    expect(screen.getByTestId('burn-detail')).toHaveTextContent('$100,000');
   });
 });
 

@@ -385,6 +385,101 @@
   background: var(--accent);
 }
 
+/* ---------- Zoom navigator ---------- */
+
+.navHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 1.4rem 0 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.navHead :global(.mono-upper) {
+  font-size: 0.68rem;
+  color: var(--fg-dim);
+}
+
+.nav {
+  position: relative;
+  height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(var(--accent-rgb), 0.02);
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.navBars {
+  position: absolute;
+  inset: 6px 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.navIn,
+.navOut {
+  flex: 1;
+  min-width: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(var(--accent-rgb), 0.75);
+}
+
+.navOut {
+  background: var(--border-strong);
+}
+
+.navWindow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px solid var(--accent-ring);
+  border-radius: 6px;
+  background: var(--accent-dim);
+  cursor: grab;
+}
+
+.navWindow:active {
+  cursor: grabbing;
+}
+
+.navHandle {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: var(--bg-raised);
+  cursor: ew-resize;
+  outline: none;
+}
+
+.navHandle::before {
+  content: '';
+  position: absolute;
+  inset: 8px 4px;
+  border-left: 1px solid var(--accent);
+  border-right: 1px solid var(--accent);
+}
+
+/* A larger target than the mark, for fingers. */
+.navHandle::after {
+  content: '';
+  position: absolute;
+  inset: -12px -14px;
+}
+
+.navHandle:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
 /* ---------- Table ---------- */
 
 .tableWrap {
@@ -444,5 +539,8 @@
   .detail {
     flex-wrap: wrap;
     gap: 0.2rem 0.8rem;
+  }
+  .navHead {
+    flex-wrap: wrap;
   }
 }

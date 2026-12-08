@@ -140,8 +140,8 @@ export function BurnPage() {
         )}
       </Section>
 
-      <Section title="Burns over time" testId="burn-chart-section">
-        {snapshot ? <BurnChart burns={burns} now={now} /> : dash}
+      <Section title="Burns per month" aside="Drag the handles to zoom" testId="burn-chart-section">
+        {snapshot ? <BurnChart burns={burns} now={now} priceAt={priceAt} /> : dash}
       </Section>
 
       <Section title="Every burn" aside="Linked to Etherscan" testId="burn-table-section">
