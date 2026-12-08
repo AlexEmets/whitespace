@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useChainGuard } from '@/hooks/useChainGuard';
 import { CHAIN_ID } from '@/lib/config';
 
@@ -8,7 +9,11 @@ import { CHAIN_ID } from '@/lib/config';
  * signals that any wallet-signed action will fail until the trader switches. */
 export function ChainGuard() {
   const { isConnected, isWrongChain, isSwitching, requestSwitch, switchError } = useChainGuard();
+  const pathname = usePathname();
 
+  // /souls works on Whitechain mainnet and moves the wallet there itself when a claim needs
+  // it; telling a visitor there that mainnet is the "wrong network" would be wrong.
+  if (pathname?.startsWith('/souls')) return null;
   if (!isConnected || !isWrongChain) return null;
 
   return (

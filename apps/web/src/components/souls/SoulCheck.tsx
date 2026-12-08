@@ -1,0 +1,249 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { getAddress, isAddress, type Address } from 'viem';
+import { useAccount } from 'wagmi';
+import { useSoulClaim } from '@/hooks/useSoulClaim';
+import { useSoulDrop } from '@/hooks/useSoulDrop';
+import {
+  LEVEL_FLOORS,
+  MAX_LEVEL,
+  MIN_HOLD,
+  SOULDROP_ADDRESS,
+  explorerAddressUrl,
+  explorerTxUrl,
+  formatCountdown,
+  formatPeriodRate,
+  formatWbt,
+  levelRange,
+  periodReward,
+  soulStatus,
+} from '@/lib/souls';
+import { utcDate } from '@/lib/shareCard';
+import s from './souls.module.css';
+
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+/** Seconds since epoch, ticking once a second, for the live countdown. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+const PHASE_LABEL: Record<string, string> = {
+  checking: 'Checking…',
+  switching: 'Switch to Whitechain in your wallet…',
+  signing: 'Confirm in your wallet…',
+  confirming: 'Claiming…',
+};
+
+/**
+ * Look up any wallet's SoulDrop and, for the connected wallet, claim it. Reading needs no
+ * wallet; claiming sends `SoulDrop.claim()` from the wallet that owns the soul, and only that.
+ */
+export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: bigint | null) => void }) {
+  const { address: connected, isConnected } = useAccount();
+  const [input, setInput] = useState('');
+  const [target, setTarget] = useState<Address | undefined>();
+  const [inputError, setInputError] = useState<string | null>(null);
+  const now = useNow();
+
+  // A wallet that connects fills an empty field once; an address the visitor typed stays.
+  useEffect(() => {
+    if (!connected) return;
+    setInput((cur) => (cur === '' ? connected : cur));
+    setTarget((cur) => cur ?? connected);
+  }, [connected]);
+
+  const drop = useSoulDrop(target);
+  const claim = useSoulClaim(drop.refetch);
+
+  const info = drop.info;
+  const status = info && drop.verified !== undefined ? soulStatus(info, drop.verified) : info?.soulId === 0n ? 'no-soul' : null;
+
+  useEffect(() => {
+    onLevel?.(info && info.soulId > 0n ? Number(info.holdLevel) : null, info && info.soulId > 0n ? info.holdWbtAmount : null);
+  }, [info, onLevel]);
+
+  const lookUp = (e: FormEvent) => {
+    e.preventDefault();
+    const value = input.trim();
+    if (!isAddress(value)) {
+      setInputError('Enter a wallet address: 0x and 40 characters.');
+      return;
+    }
+    setInputError(null);
+    claim.reset();
+    setTarget(getAddress(value));
+  };
+
+  const isOwnWallet = Boolean(connected && target && connected.toLowerCase() === target.toLowerCase());
+
+  return (
+    <div className={s.check} data-testid="soul-check">
+      <form className={s.lookup} onSubmit={lookUp}>
+        <label htmlFor="soul-address" className="mono-upper">
+          Wallet
+        </label>
+        <div className={s.lookupRow}>
+          <input
+            id="soul-address"
+            className={s.lookupInput}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="0x… any wallet linked to a WB Soul"
+            spellCheck={false}
+            autoComplete="off"
+            data-testid="soul-address"
+          />
+          <button type="submit" className={s.lookupButton} data-testid="soul-lookup">
+            Check
+          </button>
+        </div>
+        {connected && target && !isOwnWallet ? (
+          <button type="button" className={s.linkButton} onClick={() => { setInput(connected); setTarget(connected); claim.reset(); }}>
+            Use my wallet ({short(connected)})
+          </button>
+        ) : null}
+        {inputError ? <p className={s.inputError}>{inputError}</p> : null}
+      </form>
+
+      {!target ? (
+        <p className={s.hint}>Paste any wallet, or connect yours, to see its SoulDrop.</p>
+      ) : drop.error ? (
+        <p className={s.error} role="alert">Could not read Whitechain right now. Try again in a moment.</p>
+      ) : drop.loading || !status ? (
+        <p className={s.hint} data-testid="soul-loading">Reading Whitechain…</p>
+      ) : status === 'no-soul' ? (
+        <div className={s.result} data-testid="soul-none">
+          <h3 className={s.resultTitle}>No WB Soul on this wallet</h3>
+          <p className={s.note}>
+            SoulDrop is paid to verified WB Souls holding 10 WBT or more. Create yours in your WhiteBIT account, link this
+            wallet to it, and check again.{' '}
+            <a href="https://whitebit.com/wb-soul" target="_blank" rel="noopener noreferrer">
+              About WB Soul ↗
+            </a>
+          </p>
+        </div>
+      ) : (
+        <div className={s.result} data-testid={`soul-${status}`}>
+          <div className={s.ready}>
+            <span className="mono-upper">Ready to claim</span>
+            <strong className={info!.availableUnclaimedReward > 0n ? 'pos' : undefined} data-testid="soul-available">
+              {formatWbt(info!.availableUnclaimedReward, 4)} WBT
+            </strong>
+          </div>
+
+          <dl className={s.facts}>
+            <div>
+              <dt>Soul</dt>
+              <dd data-testid="soul-id">#{info!.soulId.toString()}</dd>
+            </div>
+            <div>
+              <dt>On hold</dt>
+              <dd>{formatWbt(info!.holdWbtAmount)} WBT</dd>
+            </div>
+            <div>
+              <dt>Level</dt>
+              <dd data-testid="soul-level">{info!.holdLevel.toString()} of {MAX_LEVEL}</dd>
+            </div>
+            <div>
+              <dt>Rate</dt>
+              <dd>{drop.percent !== undefined ? `${formatPeriodRate(drop.percent)} / 30 days` : '—'}</dd>
+            </div>
+            <div>
+              <dt>Next reward</dt>
+              <dd data-testid="soul-next">
+                {info!.holdWbtAmount >= MIN_HOLD && info!.nextRewardAt > 0n
+                  ? `in ${formatCountdown(Number(info!.nextRewardAt) - now)}`
+                  : '—'}
+              </dd>
+            </div>
+            <div>
+              <dt>Last claim</dt>
+              <dd>{drop.claimedAt ? utcDate(Number(drop.claimedAt)) : 'never'}</dd>
+            </div>
+          </dl>
+
+          <LevelBar hold={info!.holdWbtAmount} level={Number(info!.holdLevel)} />
+
+          {status === 'not-verified' ? (
+            <p className={s.note}>This WB Soul is not verified yet. Finish verification on WhiteBIT, then claim here.</p>
+          ) : status === 'below-min' ? (
+            <p className={s.note}>Hold at least 10 WBT on this Soul to start earning. It holds {formatWbt(info!.holdWbtAmount)} WBT.</p>
+          ) : status === 'waiting' ? (
+            <p className={s.note}>
+              Nothing to claim yet. The next reward lands in {formatCountdown(Number(info!.nextRewardAt) - now)}
+              {drop.percent !== undefined ? `: about ${formatWbt(periodReward(info!.holdWbtAmount, drop.percent), 4)} WBT` : ''}.
+            </p>
+          ) : null}
+
+          {status === 'claimable' ? (
+            <div className={s.claimBox}>
+              {!isConnected ? (
+                <p className={s.note} data-testid="soul-connect">Connect the wallet linked to this Soul (top right) to claim.</p>
+              ) : !isOwnWallet ? (
+                <p className={s.note} data-testid="soul-not-yours">
+                  Only the Soul’s own wallet can claim. Connect {short(target)} to claim it.
+                </p>
+              ) : claim.phase === 'done' ? (
+                <p className={s.success} data-testid="soul-claimed">
+                  Claimed {claim.amount !== undefined ? formatWbt(claim.amount, 4) : ''} WBT.{' '}
+                  <a href={explorerTxUrl(claim.txHash!)} target="_blank" rel="noopener noreferrer">
+                    View transaction ↗
+                  </a>
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className={`btn-primary ${s.claimButton}`}
+                  onClick={() => void claim.claim()}
+                  disabled={claim.busy}
+                  data-testid="soul-claim"
+                >
+                  {PHASE_LABEL[claim.phase] ?? `Claim ${formatWbt(info!.availableUnclaimedReward, 4)} WBT`}
+                </button>
+              )}
+              {claim.phase === 'failed' ? (
+                <p className={s.error} role="alert" data-testid="soul-claim-error">
+                  {claim.error}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <p className={s.safety}>
+            Claiming sends one transaction: <code>claim()</code> on the official SoulDrop contract{' '}
+            <a href={explorerAddressUrl(SOULDROP_ADDRESS)} target="_blank" rel="noopener noreferrer">
+              {short(SOULDROP_ADDRESS)} ↗
+            </a>
+            . No approvals, no signatures, nothing else. The reward goes to the wallet that claims.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** How far the hold is through its level, and what the next level needs. */
+function LevelBar({ hold, level }: { hold: bigint; level: number }) {
+  if (level >= MAX_LEVEL) return <p className={s.levelNote}>Top level: the highest SoulDrop rate.</p>;
+  const { min, max } = levelRange(level);
+  const span = max! - min;
+  const done = hold <= min ? 0 : Number(((hold - min) * 1000n) / span) / 10;
+  return (
+    <div className={s.levelBar} data-testid="soul-level-bar">
+      <div className={s.levelTrack}>
+        <div className={s.levelFill} style={{ width: `${Math.min(100, done)}%` }} />
+      </div>
+      <p className={s.levelNote}>
+        {formatWbt(LEVEL_FLOORS[level + 1]! - hold, LEVEL_FLOORS[level + 1]! - hold >= 10n ** 18n ? 0 : 4)} WBT more to level {level + 1}
+      </p>
+    </div>
+  );
+}
+

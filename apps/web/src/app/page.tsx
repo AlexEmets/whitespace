@@ -231,6 +231,9 @@ export default function LandingPage() {
           <Link href="/docs/api" data-testid="footer-api">
             API
           </Link>
+          <Link href="/souls" data-testid="footer-souls">
+            SoulDrop
+          </Link>
           <Link href="/faucet">Faucet</Link>
           <Link href="/vaults">Vaults</Link>
           <Link href="/terms" data-testid="footer-terms">

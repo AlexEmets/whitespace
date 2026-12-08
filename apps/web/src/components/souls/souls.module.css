@@ -1,0 +1,466 @@
+/*
+ * /souls, in the Eclipse language: the claim card carries the accent rim (it is the one
+ * thing a visitor came to do), the calculator sits beside it as a plain panel, and the
+ * programme-wide sections below reuse the account-page tiles and sections.
+ */
+
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--long);
+  border: 1px solid var(--long-dim);
+  background: var(--long-dim);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+  align-items: stretch;
+}
+
+.check,
+.calc {
+  min-width: 0;
+  padding: 1.6rem 1.7rem 1.7rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.check {
+  border-color: var(--accent-ring);
+  background: linear-gradient(180deg, var(--accent-dim), transparent 55%), var(--panel);
+}
+
+/* ---------- Lookup ---------- */
+
+.lookup label {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.72rem;
+  margin-bottom: 0.55rem;
+}
+
+.lookupRow {
+  display: flex;
+  gap: 8px;
+}
+
+.lookupInput {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: 0.9rem;
+}
+
+.lookupInput:focus {
+  outline: none;
+  border-color: var(--accent-ring);
+}
+
+.lookupButton {
+  flex: none;
+  height: 46px;
+  padding: 0 1.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-ring);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.lookupButton:hover {
+  background: var(--accent-ring);
+}
+
+.linkButton {
+  margin-top: 0.6rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.inputError,
+.error {
+  margin: 0.7rem 0 0;
+  color: var(--short);
+  font-size: 0.9rem;
+}
+
+.hint {
+  margin: 1.4rem 0 0;
+  color: var(--fg-muted);
+  font-size: 0.95rem;
+  font-weight: 300;
+}
+
+/* ---------- Result ---------- */
+
+.result {
+  margin-top: 1.4rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--border);
+}
+
+.resultTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.ready {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ready span {
+  color: var(--fg-muted);
+  font-size: 0.72rem;
+}
+
+.ready strong {
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem 1.2rem;
+  margin: 1.3rem 0 0;
+}
+
+.facts dt {
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  margin-bottom: 0.25rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.levelBar {
+  margin-top: 1.2rem;
+}
+
+.levelTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.levelFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-ring), var(--accent));
+}
+
+.levelNote {
+  margin: 0.5rem 0 0;
+  color: var(--fg-muted);
+  font-size: 0.82rem;
+}
+
+.note {
+  margin: 1.1rem 0 0;
+  color: var(--fg-muted);
+  font-size: 0.92rem;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.note a,
+.safety a,
+.success a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.claimBox {
+  margin-top: 1.3rem;
+}
+
+.claimButton {
+  width: 100%;
+}
+
+.claimButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.success {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--long-dim);
+  color: var(--long);
+  font-size: 0.95rem;
+}
+
+.safety {
+  margin: 1.2rem 0 0;
+  color: var(--fg-dim);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.safety code {
+  color: var(--fg-muted);
+}
+
+/* ---------- Calculator ---------- */
+
+.calc :global(.mono-upper) {
+  color: var(--fg-muted);
+  font-size: 0.72rem;
+}
+
+.calcAmount {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 1rem 0 0.8rem;
+}
+
+.calcAmount input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  border-bottom: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  padding: 0.2rem 0;
+}
+
+.calcAmount input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.calcAmount span {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 0.4rem 0 1.2rem;
+}
+
+.calcOut {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.2rem;
+  margin: 0;
+}
+
+.calcOut dt {
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  margin-bottom: 0.25rem;
+}
+
+.calcOut dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+}
+
+.calcNote {
+  margin: 1.1rem 0 0;
+  color: var(--fg-dim);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+/* ---------- Tables, chart, feed ---------- */
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.num {
+  text-align: right;
+}
+
+.currentRow td {
+  color: var(--accent);
+}
+
+.youTag {
+  margin-left: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  border: 1px solid var(--accent-ring);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 220px;
+}
+
+.bar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.barValue,
+.barLabel {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.barTrack {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.barFill {
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-ring));
+}
+
+.chartNote {
+  margin: 0.9rem 0 0;
+  color: var(--fg-dim);
+  font-size: 0.8rem;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.twoCol > section {
+  margin-top: 10px;
+}
+
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feed li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.feed li:last-child {
+  border-bottom: none;
+}
+
+.feedSoul {
+  color: var(--fg);
+}
+
+.feedTime {
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.feedTime:hover {
+  color: var(--accent);
+}
+
+.disclaimer {
+  margin: 2rem 0 0;
+  max-width: 80ch;
+  color: var(--fg-dim);
+  font-size: 0.82rem;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .hero,
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .check,
+  .calc {
+    padding: 1.2rem;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chart {
+    gap: 3px;
+    height: 180px;
+  }
+  /* Twelve labels do not fit a phone; the bars and their tooltips do. */
+  .barValue,
+  .barLabel {
+    display: none;
+  }
+  .hideNarrow {
+    display: none;
+  }
+  .feed li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .feedTime {
+    grid-column: 1 / -1;
+  }
+}

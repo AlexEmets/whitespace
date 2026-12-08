@@ -16,6 +16,7 @@ const NAV_LINKS: Array<{ href: string; label: string; testId: string }> = [
   { href: '/vaults', label: 'Vaults', testId: 'vaults' },
   { href: '/portfolio', label: 'Portfolio', testId: 'portfolio' },
   { href: '/points', label: 'Points', testId: 'points' },
+  { href: '/souls', label: 'SoulDrop', testId: 'souls' },
   { href: '/docs', label: 'Docs', testId: 'docs' },
   { href: '/faucet', label: 'Faucet', testId: 'faucet' },
   // In the menu, not only the landing footer: the Terms are what a connecting wallet is
