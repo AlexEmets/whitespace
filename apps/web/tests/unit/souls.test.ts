@@ -14,6 +14,7 @@ import {
   levelRange,
   parseExplorerClaims,
   periodProgress,
+  parseSoulQuery,
   periodReward,
   soulStatus,
   summarizeHolders,
@@ -211,6 +212,27 @@ describe('formatWbt', () => {
   it('writes nothing as a plain 0, not 0.0000', () => {
     expect(formatWbt(0n)).toBe('0');
     expect(formatWbt(0n, 4)).toBe('0');
+  });
+});
+
+describe('parseSoulQuery', () => {
+  const OWNER = '0x4aF478e0B14Abd6106766247061DEfccDb9ad859';
+
+  it('reads a wallet address, checksummed and trimmed', () => {
+    expect(parseSoulQuery(` ${OWNER.toLowerCase()} `)).toEqual({ kind: 'wallet', address: OWNER });
+  });
+
+  it('reads a Soul ID however it is written', () => {
+    for (const text of ['1337', '#1337', ' # 1337 ', 'Soul #1337', 'soul 1337', '001337']) {
+      expect(parseSoulQuery(text)).toEqual({ kind: 'soul', soulId: 1337n });
+    }
+    expect(parseSoulQuery('9'.repeat(18))).toEqual({ kind: 'soul', soulId: 10n ** 18n - 1n });
+  });
+
+  it('refuses anything else', () => {
+    for (const text of ['', '#', '0', '#000', '-5', '1.5', '1,337', '0x1234', '0x539', 'abc', '9'.repeat(19), OWNER.slice(0, -1)]) {
+      expect(parseSoulQuery(text)).toBeNull();
+    }
   });
 });
 

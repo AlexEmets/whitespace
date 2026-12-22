@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseEther, toHex, type Hex } from 'viem';
+import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseEther, toHex, zeroAddress, type Hex } from 'viem';
 import {
   IS_VERIFIED_ATTRIBUTE,
   SOULDROP_ABI,
   SOULDROP_LENS_ABI,
   SOULDROP_LENS_ADDRESS,
   SOUL_ATTRIBUTES_ABI,
+  SOUL_REGISTRY_ABI,
+  SOUL_REGISTRY_ADDRESS,
 } from '../../src/lib/souls';
 import { installMockBackend } from './mockBackend';
 import { TestState } from './testState';
@@ -17,6 +19,7 @@ import { TestState } from './testState';
  */
 
 const OWNER = '0x4aF478e0B14Abd6106766247061DEfccDb9ad859';
+const SECOND = '0x00000000000000000000000000000000000000AA';
 const e = (n: string) => parseEther(n).toString();
 const RATES = [0, 1053578705, 1053588519, 1053600000, 1053700000, 1054000000, 1055237112, 1057000000, 1061000000, 1068000000, 1078063582, 1151063100, 1342270810];
 
@@ -46,6 +49,14 @@ function answer(to: string, data: Hex): Hex {
         availableUnclaimedReward: parseEther('18.612654632259112715'),
       },
     });
+  }
+  if (to.toLowerCase() === SOUL_REGISTRY_ADDRESS.toLowerCase()) {
+    const call = decodeFunctionData({ abi: SOUL_REGISTRY_ABI, data });
+    const known = call.args?.[0] === 1337n;
+    if (call.functionName === 'soulPrimaryAddress') {
+      return encodeFunctionResult({ abi: SOUL_REGISTRY_ABI, functionName: 'soulPrimaryAddress', result: known ? OWNER : zeroAddress });
+    }
+    return encodeFunctionResult({ abi: SOUL_REGISTRY_ABI, functionName: 'soulAddresses', result: known ? [OWNER, SECOND] : [] });
   }
   try {
     const call = decodeFunctionData({ abi: SOUL_ATTRIBUTES_ABI, data });
@@ -95,6 +106,23 @@ test('/souls: shows the programme, then a wallet’s SoulDrop ready to claim', a
   await expect(page.getByTestId('soul-connect')).toBeVisible();
   await expect(page.getByTestId('calc-amount')).toHaveValue('200');
   await expect(page.locator('[data-current="true"]')).toContainText('you');
+});
+
+test('/souls: finds a soul by its ID, and says when there is none', async ({ page, baseURL }) => {
+  await installMockBackend(page, new TestState(), `${baseURL}/__api`);
+  await mockMainnet(page);
+  await page.goto('/souls');
+  await expect(page.getByTestId('souls-total')).toContainText('22,058', { timeout: 30_000 });
+
+  await page.getByTestId('soul-address').fill('99999');
+  await page.getByTestId('soul-address').press('Enter');
+  await expect(page.getByTestId('soul-missing')).toContainText('There is no Soul #99999');
+
+  await page.getByTestId('soul-address').fill('#1337');
+  await page.getByTestId('soul-lookup').click();
+  await expect(page.getByTestId('soul-available')).toHaveText('18.6127 WBT');
+  await expect(page.getByTestId('soul-wallets')).toContainText('0x4aF4…d859');
+  await expect(page.getByTestId('soul-wallets')).toContainText('0x0000…00AA');
 });
 
 test('/souls: the nav links to it, and it shows no wrong-network banner', async ({ page, baseURL }) => {

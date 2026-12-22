@@ -99,6 +99,19 @@
   text-decoration: underline;
 }
 
+.wallets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 1rem 0 0;
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+
+.wallets a {
+  color: var(--fg);
+}
+
 .inputError,
 .error {
   margin: 0.7rem 0 0;

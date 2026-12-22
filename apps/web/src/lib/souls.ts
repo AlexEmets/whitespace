@@ -1,10 +1,10 @@
-import { parseAbi, type Address, type Hex } from 'viem';
+import { getAddress, isAddress, parseAbi, type Address, type Hex } from 'viem';
 import { formatMoney } from './money';
 
 /**
  * WhiteBIT's SoulDrop on Whitechain **mainnet 1875**: a monthly WBT reward for every verified
  * WB Soul that holds at least 10 WBT. Today the only official way to claim it is a contract
- * call from the block explorer; /souls lets a holder check any wallet and claim from here.
+ * call from the block explorer; /souls lets a holder check any wallet or Soul ID and claim from here.
  *
  * Everything below was read from the verified contracts on explorer.whitechain.io, not from
  * docs: the SoulDrop and registries are system predeploys at fixed addresses, and the reward
@@ -62,6 +62,8 @@ export const SOULDROP_LENS_ABI = parseAbi([
 export const SOUL_REGISTRY_ABI = parseAbi([
   'function lastSoulId() view returns (uint256)',
   'function soulOf(address user) view returns (uint256)',
+  'function soulPrimaryAddress(uint256 soulId) view returns (address)',
+  'function soulAddresses(uint256 soulId) view returns (address[])',
 ]);
 
 export const SOUL_ATTRIBUTES_ABI = parseAbi([
@@ -103,6 +105,22 @@ export function formatYearlyRate(percentRaw: bigint): string {
 /** What one 30-day period pays on `hold` wei at `percentRaw`: hold × percent / 100. */
 export function periodReward(hold: bigint, percentRaw: bigint): bigint {
   return (hold * percentRaw) / (100n * 10n ** 9n);
+}
+
+/** What a visitor can look up: a wallet, or a soul by its number. */
+export type SoulQuery = { kind: 'wallet'; address: Address } | { kind: 'soul'; soulId: bigint };
+
+/**
+ * The lookup field's text as a query: a wallet address, or a Soul ID written "1337", "#1337" or
+ * "Soul #1337". Null for anything else. Soul IDs start at 1; the 18-digit cap is far above any
+ * real one and keeps a mangled address from being read as a number.
+ */
+export function parseSoulQuery(text: string): SoulQuery | null {
+  const value = text.trim();
+  if (isAddress(value)) return { kind: 'wallet', address: getAddress(value) };
+  const id = /^(?:soul\s*)?#?\s*(\d{1,18})$/i.exec(value)?.[1];
+  if (id === undefined || BigInt(id) === 0n) return null;
+  return { kind: 'soul', soulId: BigInt(id) };
 }
 
 export type SoulInfo = {

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { getAddress, isAddress, type Address } from 'viem';
 import { useAccount } from 'wagmi';
 import { useSoulClaim } from '@/hooks/useSoulClaim';
 import { useSoulDrop } from '@/hooks/useSoulDrop';
@@ -14,14 +13,19 @@ import {
   formatCountdown,
   formatPeriodRate,
   formatWbt,
+  parseSoulQuery,
   periodProgress,
   periodReward,
   soulStatus,
+  type SoulQuery,
 } from '@/lib/souls';
 import { utcDate } from '@/lib/shareCard';
 import s from './souls.module.css';
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+const sameQuery = (a: SoulQuery, b: SoulQuery | undefined) =>
+  a.kind === 'wallet' ? b?.kind === 'wallet' && a.address === b.address : b?.kind === 'soul' && a.soulId === b.soulId;
 
 /** Seconds since epoch, ticking once a second, for the live countdown. */
 function useNow(): number {
@@ -41,21 +45,21 @@ const PHASE_LABEL: Record<string, string> = {
 };
 
 /**
- * Look up any wallet's SoulDrop and, for the connected wallet, claim it. Reading needs no
- * wallet; claiming sends `SoulDrop.claim()` from the wallet that owns the soul, and only that.
+ * Look up a SoulDrop by wallet or Soul ID and, for the connected wallet, claim it. Reading needs
+ * no wallet; claiming sends `SoulDrop.claim()` from a wallet linked to the soul, and only that.
  */
 export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: bigint | null) => void }) {
   const { address: connected, isConnected } = useAccount();
   const [input, setInput] = useState('');
-  const [target, setTarget] = useState<Address | undefined>();
+  const [target, setTarget] = useState<SoulQuery | undefined>();
   const [inputError, setInputError] = useState<string | null>(null);
   const now = useNow();
 
-  // A wallet that connects fills an empty field once; an address the visitor typed stays.
+  // A wallet that connects fills an empty field once; whatever the visitor typed stays.
   useEffect(() => {
     if (!connected) return;
     setInput((cur) => (cur === '' ? connected : cur));
-    setTarget((cur) => cur ?? connected);
+    setTarget((cur) => cur ?? { kind: 'wallet', address: connected });
   }, [connected]);
 
   const drop = useSoulDrop(target);
@@ -70,23 +74,26 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
 
   const lookUp = (e: FormEvent) => {
     e.preventDefault();
-    const value = input.trim();
-    if (!isAddress(value)) {
-      setInputError('Enter a wallet address: 0x and 40 characters.');
+    const query = parseSoulQuery(input);
+    if (!query) {
+      setInputError('Enter a wallet address (0x and 40 characters) or a Soul ID, like 1337.');
       return;
     }
     setInputError(null);
     claim.reset();
-    setTarget(getAddress(value));
+    // The same question again is a retry: its query key is unchanged, so nothing refetches by itself.
+    if (sameQuery(query, target)) drop.refetch();
+    setTarget(query);
   };
 
-  const isOwnWallet = Boolean(connected && target && connected.toLowerCase() === target.toLowerCase());
+  // The contract pays whichever linked wallet calls claim(), not only the soul's primary one.
+  const isOwnWallet = Boolean(connected && drop.wallets.some((w) => w.toLowerCase() === connected.toLowerCase()));
 
   return (
     <div className={s.check} data-testid="soul-check">
       <form className={s.lookup} onSubmit={lookUp}>
         <label htmlFor="soul-address" className="mono-upper">
-          Wallet
+          Wallet or Soul ID
         </label>
         <div className={s.lookupRow}>
           <input
@@ -94,7 +101,7 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
             className={s.lookupInput}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="0x… any wallet linked to a WB Soul"
+            placeholder="0x… or a Soul ID, like 1337"
             spellCheck={false}
             autoComplete="off"
             data-testid="soul-address"
@@ -103,8 +110,8 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
             Check
           </button>
         </div>
-        {connected && target && !isOwnWallet ? (
-          <button type="button" className={s.linkButton} onClick={() => { setInput(connected); setTarget(connected); claim.reset(); }}>
+        {connected && target && !drop.loading && !isOwnWallet ? (
+          <button type="button" className={s.linkButton} onClick={() => { setInput(connected); setInputError(null); setTarget({ kind: 'wallet', address: connected }); claim.reset(); }}>
             Use my wallet ({short(connected)})
           </button>
         ) : null}
@@ -112,9 +119,14 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
       </form>
 
       {!target ? (
-        <p className={s.hint}>Paste any wallet, or connect yours, to see its SoulDrop.</p>
+        <p className={s.hint}>Paste any wallet or Soul ID, or connect your wallet, to see its SoulDrop.</p>
       ) : drop.error ? (
         <p className={s.error} role="alert">Could not read Whitechain right now. Try again in a moment.</p>
+      ) : drop.missing && target.kind === 'soul' ? (
+        <div className={s.result} data-testid="soul-missing">
+          <h3 className={s.resultTitle}>There is no Soul #{target.soulId.toString()}</h3>
+          <p className={s.note}>No WB Soul has this ID yet. Check the number, or look up the wallet instead.</p>
+        </div>
       ) : drop.loading || !status ? (
         <p className={s.hint} data-testid="soul-loading">Reading Whitechain…</p>
       ) : status === 'no-soul' ? (
@@ -168,6 +180,15 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
             </div>
           </dl>
 
+          <p className={s.wallets} data-testid="soul-wallets">
+            {drop.wallets.length > 1 ? 'Linked wallets' : 'Linked wallet'}
+            {drop.wallets.map((w) => (
+              <a key={w} href={explorerAddressUrl(w)} target="_blank" rel="noopener noreferrer" title={w}>
+                {short(w)} ↗
+              </a>
+            ))}
+          </p>
+
           {info!.holdWbtAmount >= MIN_HOLD && info!.nextRewardAt > 0n ? (
             <PeriodBar nextRewardAt={Number(info!.nextRewardAt)} now={now} />
           ) : null}
@@ -183,10 +204,10 @@ export function SoulCheck({ onLevel }: { onLevel?: (level: number | null, hold: 
           {status === 'claimable' ? (
             <div className={s.claimBox}>
               {!isConnected ? (
-                <p className={s.note} data-testid="soul-connect">Connect the wallet linked to this Soul (top right) to claim.</p>
+                <p className={s.note} data-testid="soul-connect">Connect a wallet linked to this Soul (top right) to claim.</p>
               ) : !isOwnWallet ? (
                 <p className={s.note} data-testid="soul-not-yours">
-                  Only the Soul’s own wallet can claim. Connect {short(target)} to claim it.
+                  Only a wallet linked to this Soul can claim. Connect {drop.wallets.map(short).join(' or ')} to claim it.
                 </p>
               ) : claim.phase === 'done' ? (
                 <p className={s.success} data-testid="soul-claimed">

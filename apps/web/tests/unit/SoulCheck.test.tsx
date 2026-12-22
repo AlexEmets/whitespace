@@ -2,23 +2,23 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseEther } from 'viem';
 import { SoulCheck } from '@/components/souls/SoulCheck';
-import type { SoulInfo } from '@/lib/souls';
+import type { SoulInfo, SoulQuery } from '@/lib/souls';
 
 const OWNER = '0x4aF478e0B14Abd6106766247061DEfccDb9ad859';
 const OTHER = '0x00000000000000000000000000000000000000aa';
 
 const m = vi.hoisted(() => ({
   account: { address: undefined as string | undefined, isConnected: false },
-  drop: { info: undefined as unknown, verified: undefined as boolean | undefined, claimedAt: undefined as bigint | undefined, percent: undefined as bigint | undefined, loading: false, error: false, refetch: () => {} },
-  lookedUp: [] as Array<string | undefined>,
+  drop: { wallets: [] as string[], missing: false, info: undefined as unknown, verified: undefined as boolean | undefined, claimedAt: undefined as bigint | undefined, percent: undefined as bigint | undefined, loading: false, error: false, refetch: () => {} },
+  lookedUp: [] as Array<unknown>,
   claim: { phase: 'idle', busy: false, claim: vi.fn(), reset: vi.fn(), txHash: undefined as string | undefined, amount: undefined as bigint | undefined, error: undefined as string | undefined },
 }));
 
 vi.mock('wagmi', () => ({ useAccount: () => m.account }));
 vi.mock('@/hooks/useSoulDrop', () => ({
-  useSoulDrop: (address: string | undefined) => {
-    m.lookedUp.push(address);
-    return address ? m.drop : { ...m.drop, info: undefined };
+  useSoulDrop: (query: SoulQuery | undefined) => {
+    m.lookedUp.push(query);
+    return query ? m.drop : { ...m.drop, info: undefined, wallets: [] };
   },
 }));
 vi.mock('@/hooks/useSoulClaim', () => ({ useSoulClaim: () => m.claim }));
@@ -40,7 +40,7 @@ function lookUp(address: string) {
 
 beforeEach(() => {
   m.account = { address: undefined, isConnected: false };
-  m.drop = { ...m.drop, info: soul(), verified: true, claimedAt: 1_777_842_678n, percent: 1_053_588_519n, loading: false, error: false };
+  m.drop = { ...m.drop, wallets: [OWNER], missing: false, info: soul(), verified: true, claimedAt: 1_777_842_678n, percent: 1_053_588_519n, loading: false, error: false };
   m.lookedUp = [];
   m.claim = { ...m.claim, phase: 'idle', busy: false, claim: vi.fn(), reset: vi.fn(), txHash: undefined, amount: undefined, error: undefined };
 });
@@ -48,15 +48,15 @@ beforeEach(() => {
 describe('<SoulCheck>', () => {
   it('asks for a wallet before anything is looked up', () => {
     render(<SoulCheck />);
-    expect(screen.getByText('Paste any wallet, or connect yours, to see its SoulDrop.')).toBeInTheDocument();
+    expect(screen.getByText('Paste any wallet or Soul ID, or connect your wallet, to see its SoulDrop.')).toBeInTheDocument();
   });
 
   it('refuses something that is not an address, and looks up one that is, checksummed', () => {
     render(<SoulCheck />);
     lookUp('0x1234');
-    expect(screen.getByText('Enter a wallet address: 0x and 40 characters.')).toBeInTheDocument();
+    expect(screen.getByText('Enter a wallet address (0x and 40 characters) or a Soul ID, like 1337.')).toBeInTheDocument();
     lookUp(OWNER.toLowerCase());
-    expect(m.lookedUp.at(-1)).toBe(OWNER);
+    expect(m.lookedUp.at(-1)).toEqual({ kind: 'wallet', address: OWNER });
     expect(screen.queryByText(/Enter a wallet address/)).toBeNull();
   });
 
@@ -64,7 +64,76 @@ describe('<SoulCheck>', () => {
     m.account = { address: OWNER, isConnected: true };
     render(<SoulCheck />);
     expect(screen.getByTestId('soul-address')).toHaveValue(OWNER);
-    expect(m.lookedUp.at(-1)).toBe(OWNER);
+    expect(m.lookedUp.at(-1)).toEqual({ kind: 'wallet', address: OWNER });
+  });
+
+  it('looks a soul up by its ID and shows the wallet behind it', () => {
+    render(<SoulCheck />);
+    lookUp('#1337');
+    expect(m.lookedUp.at(-1)).toEqual({ kind: 'soul', soulId: 1337n });
+    expect(screen.getByTestId('soul-available')).toHaveTextContent('18.6127 WBT');
+    expect(screen.getByTestId('soul-wallets')).toHaveTextContent('Linked wallet0x4aF4…d859');
+    expect(screen.getByRole('link', { name: /0x4aF4…d859/ })).toHaveAttribute('href', `https://explorer.whitechain.io/address/${OWNER}`);
+  });
+
+  it('lets any wallet linked to the soul claim, not only its primary one', () => {
+    m.account = { address: OTHER, isConnected: true };
+    m.drop = { ...m.drop, wallets: [OWNER, OTHER] };
+    render(<SoulCheck />);
+    lookUp('1337');
+    expect(screen.getByTestId('soul-wallets')).toHaveTextContent('Linked wallets');
+    expect(screen.queryByTestId('soul-not-yours')).toBeNull();
+    expect(screen.queryByText(/Use my wallet/)).toBeNull();
+    fireEvent.click(screen.getByTestId('soul-claim'));
+    expect(m.claim.claim).toHaveBeenCalledOnce();
+  });
+
+  it('names every wallet that could claim someone else’s soul, and goes back to your own', () => {
+    m.account = { address: OTHER, isConnected: true };
+    m.drop = { ...m.drop, wallets: [OWNER, '0x00000000000000000000000000000000000000bb'] };
+    render(<SoulCheck />);
+    lookUp('1337');
+    expect(screen.getByTestId('soul-not-yours')).toHaveTextContent('Connect 0x4aF4…d859 or 0x0000…00bb');
+    expect(screen.queryByTestId('soul-claim')).toBeNull();
+    lookUp('abc');
+    expect(screen.getByText(/Enter a wallet address/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Use my wallet/));
+    expect(screen.queryByText(/Enter a wallet address/)).toBeNull();
+    expect(m.lookedUp.at(-1)).toEqual({ kind: 'wallet', address: OTHER });
+    expect(screen.getByTestId('soul-address')).toHaveValue(OTHER);
+  });
+
+  it('does not offer your wallet while it is still finding out whose soul it is', () => {
+    m.account = { address: OWNER, isConnected: true };
+    m.drop = { ...m.drop, info: undefined, wallets: [], loading: true };
+    render(<SoulCheck />);
+    lookUp('1337');
+    expect(screen.getByTestId('soul-loading')).toBeInTheDocument();
+    expect(screen.queryByText(/Use my wallet/)).toBeNull();
+  });
+
+  it('reads again when the same wallet or ID is checked twice, and only then', () => {
+    const refetch = vi.fn();
+    m.drop = { ...m.drop, refetch };
+    render(<SoulCheck />);
+    lookUp('1337');
+    lookUp('1338');
+    lookUp(OWNER);
+    lookUp('1338');
+    expect(refetch).not.toHaveBeenCalled();
+    lookUp('#1338');
+    expect(refetch).toHaveBeenCalledTimes(1);
+    lookUp(OWNER);
+    lookUp(OWNER.toLowerCase());
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('says when no soul has the ID', () => {
+    m.drop = { ...m.drop, info: undefined, missing: true, wallets: [] };
+    render(<SoulCheck />);
+    lookUp('99999');
+    expect(screen.getByTestId('soul-missing')).toHaveTextContent('There is no Soul #99999');
+    expect(screen.queryByTestId('soul-loading')).toBeNull();
   });
 
   it('shows the reward, the soul and its level for a claimable soul, and claims it from its own wallet', () => {

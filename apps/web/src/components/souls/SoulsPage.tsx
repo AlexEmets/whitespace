@@ -12,7 +12,7 @@ import { ClaimsChart, LevelTable, RecentClaims, SoulLeaderboard, SoulStats } fro
 import s from './souls.module.css';
 
 /**
- * /souls — WhiteBIT's SoulDrop, made easy: check any wallet, claim in one click from the
+ * /souls — WhiteBIT's SoulDrop, made easy: check any wallet or Soul ID, claim in one click from the
  * official contract, and see the whole programme at a glance. Unofficial, and says so.
  */
 export function SoulsPage() {
@@ -29,7 +29,7 @@ export function SoulsPage() {
       <PageHead
         eyebrow="WB Soul · SoulDrop"
         title="Claim your SoulDrop"
-        lede="Check any wallet’s SoulDrop and claim it in one click, straight from the official contract. No explorer, no copying addresses."
+        lede="Check the SoulDrop of any wallet or Soul ID and claim it in one click, straight from the official contract. No explorer, no copying addresses."
         meta={<span className={s.badge}>Whitechain mainnet</span>}
       />
 
